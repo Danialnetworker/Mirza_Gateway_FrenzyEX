@@ -160,7 +160,27 @@ if (!function_exists('smartrial_defs')) {
             return $keyboard;
         }
         if (smartrial_candidates((int) $amount)) {
-            return $keyboard;
+            // [smartrial-hide] the smart button is shown: hide the single buttons of the gateways in its pool
+            // (a gateway taken out of the pool keeps its own button; when no pool gateway takes this
+            // amount the smart button goes instead and the single buttons stay)
+            $hide = [];
+            foreach (smartrial_cfg() as $gw => $c) {
+                if ($c['on'] && $c['w'] > 0 && isset(smartrial_defs()[$gw])) {
+                    $hide[] = $gw;
+                }
+            }
+            if (!$hide) {
+                return $keyboard;
+            }
+            $rows = [];
+            foreach ($k['inline_keyboard'] as $row) {
+                $row = array_values(array_filter($row, fn($b) => !in_array((string) ($b['callback_data'] ?? ''), $hide, true)));
+                if ($row) {
+                    $rows[] = $row;
+                }
+            }
+            $k['inline_keyboard'] = $rows;
+            return json_encode($k);
         }
         $rows = [];
         foreach ($k['inline_keyboard'] as $row) {
