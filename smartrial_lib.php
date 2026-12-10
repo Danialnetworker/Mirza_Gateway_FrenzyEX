@@ -5,12 +5,13 @@
  * Choice per payment:
  *   1. eligible = in the smart pool (admin), weight > 0, the gateway itself is on and configured,
  *      the amount is inside that gateway's own min/max, not cooling down after failures;
- *   2. weighted round-robin: the eligible gateway with the lowest served/weight goes first;
+ *   2. smooth weighted round-robin [smartrial-swrr]: weights 2/1/1 -> A B C A, A B C A ... (only the
+ *      current cycle counts: a gateway that joins or comes back does not take every payment to catch up);
  *   3. failover: if it cannot make a link the next one is tried, the buyer sees no error;
  *   4. 3 failures in a row -> that gateway sits out 15 minutes, the admin is told once.
  * Payment, short-payment and delivery stay in each gateway's own callback; this only picks who makes the link.
  *
- * Config (scope pay): statussmartrial 0/1, smartrial_cfg {gw:{on,w}}, smartrial_state {served,fails,cool,days}.
+ * Config (scope pay): statussmartrial 0/1, smartrial_cfg {gw:{on,w}}, smartrial_state {served,cur,fails,cool,days}.
  */
 
 if (!function_exists('smartrial_defs')) {
@@ -61,13 +62,34 @@ if (!function_exists('smartrial_defs')) {
     function smartrial_save_cfg(array $c)
     {
         smartrial_set('smartrial_cfg', json_encode($c));
+        // [smartrial-swrr] a weight or pool change starts a fresh cycle with the new weights
+        smartrial_lock(function () {
+            $s = smartrial_state();
+            $s['cur'] = [];
+            smartrial_save_state($s);
+        });
+    }
+
+    /** [smartrial-swrr] Gateways in the rotation right now (amount aside): in the pool, weight > 0, ready, not cooling. */
+    function smartrial_pool($now = null)
+    {
+        $now = $now ?? time();
+        $cfg = smartrial_cfg();
+        $st = smartrial_state();
+        $pool = [];
+        foreach (smartrial_defs() as $gw => $d) {
+            if ($cfg[$gw]['on'] && $cfg[$gw]['w'] > 0 && ($st['cool'][$gw] ?? 0) <= $now && smartrial_gateway_ready($gw)) {
+                $pool[$gw] = $cfg[$gw]['w'];
+            }
+        }
+        return $pool;
     }
 
     function smartrial_state()
     {
         $s = json_decode(smartrial_get('smartrial_state', ''), true);
         $s = is_array($s) ? $s : [];
-        foreach (['served', 'fails', 'cool', 'days', 'err'] as $k) {
+        foreach (['served', 'cur', 'fails', 'cool', 'days', 'err'] as $k) {   // [smartrial-swrr] cur
             $s[$k] = is_array($s[$k] ?? null) ? $s[$k] : [];
         }
         return $s;
@@ -115,7 +137,7 @@ if (!function_exists('smartrial_defs')) {
         return [1, 0];
     }
 
-    /** Eligible gateways for this amount, best first (lowest served/weight; ties keep the defs order). */
+    /** Eligible gateways for this amount, best first (highest cur + weight; ties keep the defs order). [smartrial-swrr] */
     function smartrial_candidates($amount, $now = null)
     {
         $now = $now ?? time();
@@ -132,9 +154,9 @@ if (!function_exists('smartrial_defs')) {
             if ($amount < $min || $amount > $max || !smartrial_gateway_ready($gw)) {
                 continue;
             }
-            $list[$gw] = [((int) ($st['served'][$gw] ?? 0) + 1) / $cfg[$gw]['w'], $i];
+            $list[$gw] = [(int) ($st['cur'][$gw] ?? 0) + $cfg[$gw]['w'], $i];
         }
-        uasort($list, fn($a, $b) => $a[0] <=> $b[0] ?: $a[1] <=> $b[1]);
+        uasort($list, fn($a, $b) => $b[0] <=> $a[0] ?: $a[1] <=> $b[1]);
         return array_keys($list);
     }
 
@@ -225,6 +247,18 @@ if (!function_exists('smartrial_defs')) {
             if ($ok) {
                 $s['served'][$gw] = (int) ($s['served'][$gw] ?? 0) + 1;
                 $s['fails'][$gw] = 0;
+                // [smartrial-swrr] every gateway in the rotation gains its weight, the chosen one pays the total;
+                // a gateway outside the rotation drops its cur (it starts fresh when it comes back)
+                $pool = smartrial_pool($now);
+                if (isset($pool[$gw])) {
+                    $total = array_sum($pool);
+                    $cur = [];
+                    foreach ($pool as $g => $w) {
+                        $cur[$g] = (int) ($s['cur'][$g] ?? 0) + $w - ($g === $gw ? $total : 0);
+                        $cur[$g] = max(-$total, min($total, $cur[$g]));   // amount limits can skip a gateway: keep it bounded
+                    }
+                    $s['cur'] = $cur;
+                }
             } else {
                 $s['fails'][$gw] = (int) ($s['fails'][$gw] ?? 0) + 1;
                 $s['err'][$gw] = mb_substr($why, 0, 200);
