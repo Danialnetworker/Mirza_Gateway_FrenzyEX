@@ -22,7 +22,7 @@ const COF_BSC_CONFIRMATIONS = 15;
 const COF_BSC_MAX_SCAN = 24000;    // ~3 h of BSC blocks (0.45 s block time)
 const COF_BSC_LOG_CHUNK = 1000;
 const COF_MAX_TRIES = 3;
-const COF_SHORT_MAX = '3';        // exchange fee: accept up to 3 USDT less, credit what arrived to the balance
+const COF_SHORT_MAX = '3';        // [cof-over] accept up to 3 USDT less or more, credit what arrived to the balance
 const COF_SEED_TTL = 600;          // the one-time recovery-phrase message is deleted after 10 min
 
 function cofNetworks(): array
@@ -240,12 +240,14 @@ function cofAmountMatches(string $received, string $expected): bool
         && bccomp($received, bcadd($expected, '0.005', 6), 6) < 0;
 }
 
-/** received is less than the invoice (exchange withdrawal fee) but within COF_SHORT_MAX. */
+/** [cof-over] received differs from the invoice (exchange fee, rounding) by at most COF_SHORT_MAX, less or more. */
 function cofAmountShort(string $received, string $expected): bool
 {
-    return bccomp($received, bcsub($expected, '0.0005', 6), 6) < 0
-        && bccomp($received, bcsub($expected, COF_SHORT_MAX, 6), 6) >= 0
-        && bccomp($received, '0.01', 6) >= 0;
+    if (cofAmountMatches($received, $expected) || bccomp($received, '0.01', 6) < 0) {
+        return false;
+    }
+    return bccomp($received, bcsub($expected, COF_SHORT_MAX, 6), 6) >= 0
+        && bccomp($received, bcadd($expected, COF_SHORT_MAX, 6), 6) <= 0;
 }
 
 /** Toman credited for a short payment: invoice price scaled by received / expected (keeps the discount). */
@@ -571,7 +573,7 @@ function cofInvoiceText(array $inv, int $price): string
     $t .= "\n⚠️ نکات مهم:\n"
         . "🔸 فقط USDT روی شبکه {$n['title']} ارسال کنید؛ شبکه یا توکن اشتباه قابل بازگشت نیست.\n"
         . "🔹 مقدار رسیده به کیف پول باید دقیقاً <code>{$inv['usdt']}</code> باشد؛ کارمزد برداشت صرافی را جدا در نظر بگیرید.\n"
-        . "🔸 اگر کارمزد کم شود و مقدار کمتری برسد (حداکثر " . COF_SHORT_MAX . " تتر کمتر)، معادل همان مقدار رسیده به <b>موجودی کیف پول</b> شما در ربات اضافه می‌شود و خرید سرویس خودکار انجام نمی‌شود.\n"
+        . "🔸 اگر مقدار رسیده کمی کمتر یا بیشتر باشد (حداکثر " . COF_SHORT_MAX . " تتر اختلاف)، معادل همان مقدار رسیده به <b>موجودی کیف پول</b> شما در ربات اضافه می‌شود و خرید سرویس خودکار انجام نمی‌شود.\n"
         . "🔸 این فاکتور ۲ ساعت اعتبار دارد.\n\n"
         . "⏱ بعد از واریز، پرداخت ظرف چند دقیقه خودکار تأیید می‌شود. برای تأیید سریع‌تر، هش تراکنش (TXID) را با دکمه زیر بفرستید.";
     return $t;
@@ -585,7 +587,7 @@ function cofReasonText(string $reason, array $ctx = []): string
         case 'wrongdest':
             return 'این تراکنش، انتقال USDT به آدرس این فاکتور نیست (شبکه، توکن یا آدرس اشتباه است).';
         case 'amount':
-            return 'مقدار واریزی (' . cofTrimAmount($ctx['amount'] ?? '0') . ' USDT) با مقدار فاکتور (' . ($ctx['expected'] ?? '') . ' USDT) برابر نیست و بیش از ' . COF_SHORT_MAX . ' تتر اختلاف دارد یا بیشتر از فاکتور است.';
+            return 'مقدار واریزی (' . cofTrimAmount($ctx['amount'] ?? '0') . ' USDT) با مقدار فاکتور (' . ($ctx['expected'] ?? '') . ' USDT) برابر نیست و بیش از ' . COF_SHORT_MAX . ' تتر اختلاف دارد.';
         case 'early':
             return 'این تراکنش قبل از ساخت این فاکتور انجام شده است.';
         case 'late':
@@ -680,12 +682,13 @@ function cofSettle(array $row, array $meta, string $txid, string $amount, string
     }
     if ($short) {
         $purchase = ($meta['orig_kind'] ?? 'getbalance') !== 'getbalance'; // [mirza-0.8-link]
-        sendmessage($row['id_user'], "ℹ️ مقدار رسیده (" . cofTrimAmount($amount) . " USDT) کمتر از مقدار فاکتور ({$meta['usdt']} USDT) بود؛ احتمالاً صرافی کارمزد کم کرده است.\n"
+        $over = bccomp($amount, $meta['usdt'], 6) > 0;   // [cof-over]
+        sendmessage($row['id_user'], "ℹ️ مقدار رسیده (" . cofTrimAmount($amount) . " USDT) " . ($over ? 'بیشتر' : 'کمتر') . " از مقدار فاکتور ({$meta['usdt']} USDT) بود" . ($over ? '.' : '؛ احتمالاً صرافی کارمزد کم کرده است.') . "\n"
             . "💰 معادل همان مقدار رسیده، <b>" . number_format($credit) . " تومان</b> به موجودی کیف پول شما اضافه شد."
             . ($purchase ? "\n🛍 خرید/تمدید سرویس خودکار انجام نشد؛ می‌توانید با موجودی کیف پول (و در صورت نیاز شارژ مابقی) آن را انجام دهید." : ''), null, 'HTML');
     }
     $d = (float) $meta['discount'];
-    cofReportGroup("💎 پرداخت تتر آفلاین — تأیید خودکار ✅" . ($short ? " (کمتر از فاکتور)" : '') . "\n\n"
+    cofReportGroup("💎 پرداخت تتر آفلاین — تأیید خودکار ✅" . ($short ? (bccomp($amount, $meta['usdt'], 6) > 0 ? " (بیشتر از فاکتور)" : " (کمتر از فاکتور)") : '') . "\n\n"
         . "👤 کاربر: " . cofUserLine((string) $row['id_user']) . "\n"
         . "🛒 سفارش: <code>{$row['id_order']}</code>\n"
         . "🧾 مبلغ: " . number_format((int) $row['price']) . " تومان"
@@ -838,11 +841,14 @@ function cofCron(): array
                 $left[] = $tx;
             }
         }
-        // pass 2: less than the invoice (exchange fee) - only when exactly one open invoice can explain it
+        // pass 2: [cof-over] up to COF_SHORT_MAX less or more - only when exactly one open invoice can explain it.
+        // Ambiguity is judged against every invoice still open after pass 1 (not shrinking while pass 2 settles),
+        // so a transfer two invoices could explain is never assigned just because the other one got paid first.
+        $open2 = $done;
         foreach ($left as $tx) {
             $cand = [];
             foreach ($idx as $i) {
-                if (isset($done[$i]) || !cofAmountShort($tx['amount'], $pending[$i]['meta']['usdt'])) {
+                if (isset($open2[$i]) || !cofAmountShort($tx['amount'], $pending[$i]['meta']['usdt'])) {
                     continue;
                 }
                 $w = $inWindow($tx, $pending[$i]['meta']);
@@ -854,7 +860,7 @@ function cofCron(): array
                     $cand[] = $i;
                 }
             }
-            if (count($cand) === 1 && cofSettle($pending[$cand[0]]['row'], $pending[$cand[0]]['meta'], $tx['txid'], $tx['amount'], 'scan')) {
+            if (count($cand) === 1 && !isset($done[$cand[0]]) && cofSettle($pending[$cand[0]]['row'], $pending[$cand[0]]['meta'], $tx['txid'], $tx['amount'], 'scan')) {
                 $done[$cand[0]] = true;
                 $stats['settled']++;
             }
