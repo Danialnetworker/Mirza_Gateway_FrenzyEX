@@ -251,7 +251,7 @@ if (!function_exists('createPayFrenzyEx')) {
 
         $base = frenzyex_setting('endpointfrenzyex', '');
         if ($base === '' || $base === '0') {
-            $base = 'https://frenzy.fastsnap.info';
+            $base = 'https://api.frenzyex.xyz'; // [frenzy-url];
         }
         $base = rtrim($base, '/');
 
