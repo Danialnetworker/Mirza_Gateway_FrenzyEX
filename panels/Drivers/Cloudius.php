@@ -147,6 +147,9 @@ class CloudiusPanelDriver extends BasePanelDriver
         if ($cl_method == 'smartRenew') {   // [smart-renew] same rule as panels.php (0.9.4)
             $cl_method = ((int) ($du_sr['expire'] ?? 0) > 0 && (int) $du_sr['expire'] < time()) ? 'resetVolumeTime' : 'addTimeConvertVolume';
         }
+        if ($cl_method == 'resetTimeConvertVolume') {   // [renew-100] 1.0.0: usage reset, time from today, leftover volume kept
+            $cl_method = 'resetTimeAddVolume';                // = this driver's resetTimeAddVolume
+        }
         $cl_unlimited = ($cl_gb <= 0); // [cloudius-unlimited] plan 0 GB = unlimited: never carry leftover into it
         if ($cl_method == "resetVolumeTime" || $cl_method == "resetTimeAddVolume") {
             // resetTimeAddVolume: new window from today, leftover traffic carried over

@@ -228,19 +228,21 @@ $keyboardvariza = json_encode([
         [['text' => $textbotlang['keyboard']['backToGateways'], 'callback_data' => "paygwlist"]],
     ]
 ]);
+$keyboarddornapal = json_encode([
+    'inline_keyboard' => [
+        [['text' => $textbotlang['keyboard']['dornapalMerchantKey'], 'callback_data' => "paygwopt-dornapalMerchantKey"], ['text' => $textbotlang['keyboard']['dornapalWebhookSecret'], 'callback_data' => "paygwopt-dornapalWebhookSecret"]],
+        [['text' => $textbotlang['keyboard']['dornapalDisplayMode'], 'callback_data' => 'paygwdisplay-dornapal']],
+        [['text' => $textbotlang['keyboard']['cashbackDornapal'], 'callback_data' => "paygwopt-cashbackDornapal"]],
+        [['text' => $textbotlang['keyboard']['minAmountDornapal'], 'callback_data' => "paygwopt-minAmountDornapal"], ['text' => $textbotlang['keyboard']['maxAmountDornapal'], 'callback_data' => "paygwopt-maxAmountDornapal"]],
+        [['text' => $textbotlang['keyboard']['setEducationDornapal'], 'callback_data' => "paygwopt-setEducationDornapal"]],
+        [['text' => $textbotlang['keyboard']['backToGateways'], 'callback_data' => "paygwlist"]],
+    ]
+]);
 $aqayepardakht = json_encode([
     'inline_keyboard' => [
         [['text' => $textbotlang['keyboard']['setAqayePardakhtMerchant'], 'callback_data' => "paygwopt-setAqayePardakhtMerchant"], ['text' => $textbotlang['keyboard']['cashbackAqayePardakht'], 'callback_data' => "paygwopt-cashbackAqayePardakht"]],
         [['text' => $textbotlang['keyboard']['minAmountAqayePardakht'], 'callback_data' => "paygwopt-minAmountAqayePardakht"], ['text' => $textbotlang['keyboard']['maxAmountAqayePardakht'], 'callback_data' => "paygwopt-maxAmountAqayePardakht"]],
         [['text' => $textbotlang['keyboard']['setEducationAqayePardakht'], 'callback_data' => "paygwopt-setEducationAqayePardakht"]],
-        [['text' => $textbotlang['keyboard']['backToGateways'], 'callback_data' => "paygwlist"]],
-    ]
-]);
-$NowPaymentsManage = json_encode([
-    'inline_keyboard' => [
-        [['text' => $textbotlang['keyboard']['apiPlisio'], 'callback_data' => "paygwopt-apiPlisio"], ['text' => $textbotlang['keyboard']['cashbackPlisio'], 'callback_data' => "paygwopt-cashbackPlisio"]],
-        [['text' => $textbotlang['keyboard']['minAmountPlisio'], 'callback_data' => "paygwopt-minAmountPlisio"], ['text' => $textbotlang['keyboard']['maxAmountPlisio'], 'callback_data' => "paygwopt-maxAmountPlisio"]],
-        [['text' => $textbotlang['keyboard']['setEducationPlisio'], 'callback_data' => "paygwopt-setEducationPlisio"]],
         [['text' => $textbotlang['keyboard']['backToGateways'], 'callback_data' => "paygwlist"]],
     ]
 ]);
@@ -276,12 +278,12 @@ $setting_panel = json_encode([
         [['text' => $textbotlang['keyboard']['activateWebPanel']], ['text' => $textbotlang['keyboard']['optimizeBot']]],
         [['text' => $textbotlang['keyboard']['setBotCommands']], ['text' => $textbotlang['keyboard']['apiToken']]],
         [['text' => $textbotlang['keyboard']['reWebhookAgentBots']], ['text' => $textbotlang['keyboard']['sessionTimeoutBtn']]],
+        [['text' => $textbotlang['keyboard']['updateAgentBots']]],
         [['text' => $textbotlang['Admin']['backAdminBtn']], ['text' => $textbotlang['Admin']['backMenuBtn']]]
     ],
     'resize_keyboard' => true
 ]);
 $PaySettingcard = getPaySettingValue("Cartstatus");
-$PaySettingnow = getPaySettingValue("nowpaymentstatus");
 $PaySettingaqayepardakht = getPaySettingValue("statusaqayepardakht");
 $PaySettingpv = getPaySettingValue("Cartstatuspv");
 $usernamecart = getPaySettingValue("CartDirect");
@@ -294,9 +296,7 @@ $stmt->execute();
 $paymentexits = (int) $stmt->fetchColumn();
 $zarinpal = getPaySettingValue("zarinpalstatus");
 $affilnecurrency = getPaySettingValue("digistatus");
-$arzireyali3 = getPaySettingValue("statusiranpay3");
 $abangateway4 = getPaySettingValue("statusiranpay4", "offiranpay4");
-$paymentstatussnotverify = getPaySettingValue("paymentstatussnotverify");
 $paymentsstartelegram = getPaySettingValue("statusstar");
 $payment_status_nowpayment = getPaySettingValue("statusnowpayment");
 $step_payment = [
@@ -315,11 +315,6 @@ if ($PaySettingcard == "oncard" && intval($users['cardpayment']) == 1) {
 }
 if (($paymentexits == 0 && $paymentverify == "onpayverify"))
     unset($step_payment['inline_keyboard']);
-if ($PaySettingnow == "onnowpayment") {
-    $step_payment['inline_keyboard'][] = [
-        ['text' => $textbotlang['textbot']['nowPayment'], 'callback_data' => "plisio"]
-    ];
-}
 if ($payment_status_nowpayment == "1") {
     $step_payment['inline_keyboard'][] = [
         ['text' => $textbotlang['textbot']['cryptoPayment'], 'callback_data' => "nowpayment"]
@@ -363,9 +358,9 @@ if (
         ['text' => $textbotlang['textbot']['iranPay4'], 'callback_data' => "iranpay4"]
     ];
 }
-if ($arzireyali3 == "oniranpay3" && $paymentexits >= 2) {
+if (dornapalEnabled()) {
     $step_payment['inline_keyboard'][] = [
-        ['text' => $textbotlang['textbot']['iranPay1'], 'callback_data' => "iranpay3"]
+        ['text' => $textbotlang['textbot']['dornapal'], 'callback_data' => 'dornapal']
     ];
 }
 if ($PaySettingaqayepardakht == "onaqayepardakht") {
@@ -402,11 +397,6 @@ if (
 ) {
     $step_payment['inline_keyboard'][] = [
         ['text' => $textbotlang['textbot']['variza'], 'callback_data' => "variza"]
-    ];
-}
-if ($paymentstatussnotverify == "onverifypay") {
-    $step_payment['inline_keyboard'][] = [
-        ['text' => $textbotlang['textbot']['paymentNotVerify'], 'callback_data' => "paymentnotverify"]
     ];
 }
 if (intval($paymentsstartelegram) == 1) {
@@ -517,6 +507,7 @@ $featureCategories = [
             'cronday' => ['label' => $textbotlang['keyboard']['cronTime'], 'cron' => 'day', 'config' => 'settimecornday'],
             'cronvolume' => ['label' => $textbotlang['keyboard']['cronVolume'], 'cron' => 'volume', 'config' => 'settimecornvolume'],
             'on_hold' => ['label' => $textbotlang['keyboard']['cronFirstConnection'], 'cron' => 'on_hold', 'config' => 'setting_on_holdcron'],
+            'idlenotice' => ['label' => $textbotlang['keyboard']['idleNoticeBtn'], 'cron' => 'idle', 'config' => 'setidlenotice'],
             'notifremove' => ['label' => $textbotlang['keyboard']['cronDelete'], 'cron' => 'remove', 'config' => 'settimecornremove'],
             'notifremove_volume' => ['label' => $textbotlang['keyboard']['cronDeleteVolume'], 'cron' => 'remove_volume', 'config' => 'settimecornremovevolume'],
             'uptime_node' => ['label' => $textbotlang['keyboard']['nodeUptime'], 'cron' => 'uptime_node'],
@@ -1151,6 +1142,7 @@ $panelOptionRows = [
     'hiddify' => [['manualCreateConfig'], ['panelName', 'deletePanel'], ['editPanelUrl', 'subLinkDomain'], ['renewalMethod', 'usernameMethod'], ['accountCreateLimit', 'changeUserGroup'], ['🔗 uuid admin'], $panelTestRow, ...$panelPriceRows, ['changeLocationPrice'], ...$panelLimitRows],
     'WGDashboard' => [['manualCreateConfig'], ['panelName', 'deletePanel'], ['editPassword'], ['editPanelUrl', 'setInboundId'], ['renewalMethod', 'usernameMethod'], ['accountCreateLimit', 'changeUserGroup'], $panelTestRow, ...$panelPriceRows, ['changeLocationPrice'], ...$panelLimitRows, ['inboundDeactivate']],
     'rebecca' => [['panelName', 'deletePanel'], ['editPassword'], ['editPanelUrl', 'setProtocolInbound'], ['renewalMethod', 'usernameMethod'], ['accountCreateLimit', 'changeUserGroup'], $panelTestRow, ...$panelPriceRows, ['changeLocationPrice'], ...$panelLimitRows, ['inboundDeactivate']],
+    'ovira' => [['panelName', 'deletePanel'], ['editPassword'], ['editPanelUrl', 'setProtocolInbound'], ['renewalMethod', 'usernameMethod'], ['accountCreateLimit', 'changeUserGroup'], $panelTestRow, ...$panelPriceRows, ['changeLocationPrice'], ...$panelLimitRows],
     'ibsng' => [['panelName', 'deletePanel'], ['editPassword', 'editUsername'], ['editPanelUrl', 'setGroupName'], ['renewalMethod', 'usernameMethod'], ['accountCreateLimit', 'changeUserGroup'], ...$panelPriceRows, ...$panelLimitRows],
     'mirza_agent' => [['panelName', 'deletePanel'], ['editPassword'], ['editPanelUrl', 'panelSetting'], ['accountCreateLimit', 'changeUserGroup'], ...$panelPriceRows, ...$panelLimitRows],
     'Manualsale' => [['panelName', 'deletePanel'], ['usernameMethod'], ['accountCreateLimit', 'changeUserGroup'], ['addConfig', 'deleteConfig'], ['editConfig']],
@@ -1219,6 +1211,7 @@ $Methodextend = json_encode([
         [['text' => $textbotlang['keyboard']['resetTimeAddVolume']]],
         [['text' => $textbotlang['keyboard']['resetVolumeAddTime']]],
         [['text' => $textbotlang['keyboard']['addTimeConvertVolume']]],
+        [['text' => $textbotlang['keyboard']['resetTimeConvertVolume']]],
         [['text' => $textbotlang['keyboard']['smartRenew']]],
         [['text' => $textbotlang['Admin']['backAdminBtn']], ['text' => $textbotlang['Admin']['backMenuBtn']]]
     ],
@@ -1262,7 +1255,8 @@ $keyboardtypepanel = json_encode([
             ['text' => "Nexora", 'callback_data' => 'typepanel#nexora']
         ],
         [
-            ['text' => "WG-Mate", 'callback_data' => 'typepanel#wg_mate']
+            ['text' => "WG-Mate", 'callback_data' => 'typepanel#wg_mate'],
+            ['text' => "Ovira", 'callback_data' => 'typepanel#ovira']
         ],
         [
             ['text' => $textbotlang['Admin']['backAdminBtn'], 'callback_data' => 'admin']
@@ -1327,15 +1321,6 @@ $configedit = json_encode([
         [['text' => $textbotlang['Admin']['backAdminBtn']], ['text' => $textbotlang['Admin']['backMenuBtn']]]
     ],
     'resize_keyboard' => true
-]);
-$iranpaykeyboard = json_encode([
-    'inline_keyboard' => [
-        [['text' => $textbotlang['keyboard']['apiIranPay'], 'callback_data' => "paygwopt-apiIranPay"]],
-        [['text' => $textbotlang['keyboard']['minAmountIranPay3'], 'callback_data' => "paygwopt-minAmountIranPay3"], ['text' => $textbotlang['keyboard']['maxAmountIranPay3'], 'callback_data' => "paygwopt-maxAmountIranPay3"]],
-        [['text' => $textbotlang['keyboard']['cashbackIranPay3'], 'callback_data' => "paygwopt-cashbackIranPay3"]],
-        [['text' => $textbotlang['keyboard']['setEducationIranPay3'], 'callback_data' => "paygwopt-setEducationIranPay3"]],
-        [['text' => $textbotlang['keyboard']['backToGateways'], 'callback_data' => "paygwlist"]],
-    ]
 ]);
 $abangatewaykeyboard = json_encode([
     'inline_keyboard' => [
@@ -1657,12 +1642,11 @@ $tetra98_setting_inline = json_encode([   // [tetra98] paygwopt-<lang key>, see 
 $paymentGateways = [
     'smartrial' => ['label' => '💳 درگاه هوشمند ریالی', 'setting' => 'statussmartrial', 'on' => '1', 'off' => '0', 'keyboard' => json_encode(['inline_keyboard' => smartrial_admin_rows()])],   // [smartrial]
     'card' => ['label' => $textbotlang['keyboard']['cartToCartGateway'], 'setting' => 'Cartstatus', 'on' => 'oncard', 'off' => 'offcard', 'keyboard' => $CartManage],
-    'plisio' => ['label' => 'Plisio', 'setting' => 'nowpaymentstatus', 'on' => 'onnowpayment', 'off' => 'offnowpayment', 'keyboard' => $NowPaymentsManage],
     'nowpayment' => ['label' => 'NOWPayments', 'setting' => 'statusnowpayment', 'on' => '1', 'off' => '0', 'keyboard' => $nowpayment_setting_keyboard],
     'iranpay1' => ['label' => $textbotlang['keyboard']['iranPay1Label'], 'setting' => 'statusSwapWallet', 'on' => 'onSwapinoBot', 'off' => 'offSwapinoBot', 'keyboard' => $Swapinokey],
     'iranpay2' => ['label' => $textbotlang['keyboard']['iranPay2Label'], 'setting' => 'statustarnado', 'on' => 'onternado', 'off' => 'offternado', 'keyboard' => $trnado],
     'iranpay4' => ['label' => $textbotlang['keyboard']['iranPay4Label'], 'setting' => 'statusiranpay4', 'on' => 'oniranpay4', 'off' => 'offiranpay4', 'keyboard' => $abangatewaykeyboard],
-    'iranpay3' => ['label' => $textbotlang['keyboard']['iranPay3Label'], 'setting' => 'statusiranpay3', 'on' => 'oniranpay3', 'off' => 'offiranpay3', 'keyboard' => $iranpaykeyboard],
+    'dornapal' => ['label' => $textbotlang['keyboard']['dornapalGateway'], 'setting' => 'dornapal_status', 'on' => 'ondornapal', 'off' => 'offdornapal', 'keyboard' => $keyboarddornapal],
     'aqayepardakht' => ['label' => $textbotlang['keyboard']['aqayePardakhtGateway'], 'setting' => 'statusaqayepardakht', 'on' => 'onaqayepardakht', 'off' => 'offaqayepardakht', 'keyboard' => $aqayepardakht],
     'zarinpal' => ['label' => $textbotlang['keyboard']['zarinPalGateway'], 'setting' => 'zarinpalstatus', 'on' => 'onzarinpal', 'off' => 'offzarinpal', 'keyboard' => $keyboardzarinpal],
     'variza' => ['label' => $textbotlang['keyboard']['varizaGateway'], 'setting' => 'variza_status', 'on' => 'onvariza', 'off' => 'offvariza', 'keyboard' => $keyboardvariza],
@@ -1677,6 +1661,9 @@ function paymentGatewaysKeyboard()
     $rows = [];
     foreach ($paymentGateways as $key => $gateway) {
         $mark = getPaySettingValue($gateway['setting'], $gateway['off']) == $gateway['on'] ? '✅' : '❌';
+        if ($key === 'dornapal' && $mark === '✅' && !dornapalEnabled()) {
+            $mark = '🟡';
+        }
         $rows[] = [['text' => "$mark {$gateway['label']}", 'callback_data' => "paygw-$key"]];
     }
     $rows[] = [['text' => $textbotlang['keyboard']['gatewaysGeneralSettings'], 'callback_data' => "none"]];
@@ -1685,6 +1672,64 @@ function paymentGatewaysKeyboard()
         ['text' => $textbotlang['keyboard']['minChargeBalance'], 'callback_data' => "mainbalanceaccount"],
     ];
     $rows[] = [['text' => $textbotlang['keyboard']['walletAddress'], 'callback_data' => "walletaddress"]];
+    return json_encode(['inline_keyboard' => $rows]);
+}
+function userListKeyboard($type, $page)
+{
+    global $pdo, $textbotlang;
+    $where = [
+        'all' => "1",
+        'balance' => "Balance != 0",
+        'negative' => "Balance < 0",
+        'refral' => "affiliatescount != '0'",
+        'card' => "cardpayment = '1'",
+        'agents' => "agent != 'f'",
+        'n' => "agent = 'n'",
+        'n2' => "agent = 'n2'"
+    ][$type];
+    $perPage = 10;
+    $lastPage = max(1, (int) ceil($pdo->query("SELECT COUNT(*) FROM user WHERE $where")->fetchColumn() / $perPage));
+    $page = max(1, min($page, $lastPage));
+    $offset = ($page - 1) * $perPage;
+    $rows = [
+        [
+            ['text' => $textbotlang['keyboard']['operation'], 'callback_data' => "action"],
+            ['text' => $textbotlang['keyboard']['username'], 'callback_data' => "username"],
+            ['text' => $textbotlang['keyboard']['userId'], 'callback_data' => "iduser"]
+        ]
+    ];
+    foreach ($pdo->query("SELECT id, username FROM user WHERE $where ORDER BY id LIMIT $offset, $perPage") as $row) {
+        $rows[] = [
+            [
+                'text' => $textbotlang['Admin']['manageUser']['manageUserBtn'],
+                'callback_data' => "manageuser_" . $row['id']
+            ],
+            [
+                'text' => $row['username'],
+                'callback_data' => "username"
+            ],
+            [
+                'text' => $row['id'],
+                'callback_data' => $row['id']
+            ]
+        ];
+    }
+    $rows[] = [
+        [
+            'text' => $textbotlang['users']['page']['next'],
+            'callback_data' => "userlist_{$type}_" . ($page < $lastPage ? $page + 1 : 1)
+        ],
+        [
+            'text' => $textbotlang['users']['page']['previous'],
+            'callback_data' => "userlist_{$type}_" . max(1, $page - 1)
+        ]
+    ];
+    $rows[] = [
+        [
+            'text' => $textbotlang['keyboard']['backToPrev'],
+            'callback_data' => 'backlistuser'
+        ]
+    ];
     return json_encode(['inline_keyboard' => $rows]);
 }
 $Exception_auto_cart_keyboard = json_encode([
